@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bài Kiểm Tra Trắc Nghiệm - Lịch Sử 12</title>
+<style>
+  body { font-family: Arial, sans-serif; background: #f0f2f5; margin: 0; padding: 15px; display: flex; justify-content: center; }
+  .box { background: #fff; max-width: 680px; width: 100%; padding: 25px; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+  .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #eee; padding-bottom: 12px; margin-bottom: 15px; flex-wrap: wrap; gap: 10px; }
+  .level-badge { background: #e7f1ff; color: #0056b3; padding: 5px 12px; border-radius: 6px; font-size: 13px; font-weight: bold; }
+  .timer { background: #fff3cd; color: #856404; padding: 6px 14px; border-radius: 20px; font-weight: bold; font-size: 14px; }
+  .timer.ready { background: #d4edda; color: #155724; }
+  .timer.paused { background: #f8d7da; color: #721c24; }
+  .question { font-size: 18px; font-weight: bold; margin-bottom: 20px; line-height: 1.5; color: #222; }
+  .opt-btn { display: block; width: 100%; text-align: left; padding: 14px; margin-bottom: 10px; font-size: 16px; border: 2px solid #ddd; border-radius: 8px; background: #fff; cursor: pointer; line-height: 1.4; }
+  .opt-btn:hover:not(:disabled) { border-color: #007bff; background: #f0f8ff; }
+  .opt-btn:disabled { background: #f8f9fa; color: #999; cursor: not-allowed; }
+  .warning { display: none; background: #f8d7da; color: #721c24; padding: 10px; border-radius: 6px; margin-bottom: 15px; text-align: center; font-weight: bold; }
+  input[type="text"] { width: 100%; padding: 12px; font-size: 16px; border: 2px solid #ccc; border-radius: 8px; box-sizing: border-box; margin: 10px 0 20px; }
+  .btn { background: #007bff; color: #fff; border: none; padding: 12px 24px; font-size: 16px; border-radius: 8px; cursor: pointer; margin-top: 10px; }
+  .review-item { border-bottom: 1px solid #eee; padding: 12px 0; text-align: left; }
+  .correct-ans { color: #28a745; font-weight: bold; }
+  .wrong-ans { color: #dc3545; font-weight: bold; }
+  .status-box { padding: 12px; border-radius: 8px; margin: 15px 0; font-weight: bold; text-align: center; }
+  .status-sending { background: #fff3cd; color: #856404; }
+  .status-success { background: #d4edda; color: #155724; }
+  .status-error { background: #f8d7da; color: #721c24; }
+</style>
+</head>
+<body>
+<div class="box">
+  <div id="screen-start">
+    <h2>Bài Kiểm Tra Trắc Nghiệm - Lịch Sử 12</h2>
+    <p>Cấu trúc đề gồm <b>3 cấp độ</b> với thời gian đọc đề bắt buộc trước khi chọn đáp án:</p>
+    <ul>
+      <li><b>Cấp độ 1 (Câu 1 - 2):</b> Chờ 5 giây</li>
+      <li><b>Cấp độ 2 (Câu 3 - 4):</b> Chờ 10 giây</li>
+      <li><b>Cấp độ 3 (Câu 5 - 6):</b> Chờ 15 giây</li>
+    </ul>
+    <p><i>Lưu ý: Thoát màn hình hoặc chuyển sang ứng dụng khác đồng hồ sẽ tạm dừng và hệ thống sẽ ghi nhận số lần thoát.</i></p>
+    <label><b>Nhập Họ và Tên học sinh (kèm Lớp):</b></label>
+    <input type="text" id="student-name" placeholder="Ví dụ: Nguyễn Văn An - Lớp 12A1">
+    <button class="btn" onclick="batDauLamBai()">Bắt đầu làm bài</button>
+  </div>
+
+  <div id="screen-quiz" style="display: none;">
+    <div id="warning-box" class="warning">⚠️ Bạn đã thoát màn hình! Đồng hồ tạm dừng.</div>
+    <div class="header">
+      <div>
+        <span id="progress" style="font-weight: bold; margin-right: 8px;">Câu 1 / 6</span>
+        <span id="level-tag" class="level-badge">Cấp độ 1: Nhận biết</span>
+      </div>
+      <span id="timer" class="timer">Đợi: 5s</span>
+    </div>
+    <div id="q-text" class="question"></div>
+    <div id="options-box"></div>
+  </div>
+
+  <div id="screen-result" style="display: none;">
+    <h2 style="color: #28a745;">Hoàn Thành Bài Thi!</h2>
+    <p id="result-summary" style="font-size: 18px;"></p>
+    <div id="send-status" class="status-box status-sending">⏳ Đang tự động gửi kết quả về giáo viên...</div>
+    <hr style="margin: 20px 0;">
+    <h3>Chi tiết bài làm & Đáp án đúng:</h3>
+    <div id="review-list"></div>
+  </div>
+</div>
+
+<script>
+// ================= KHU VỰC CÀI ĐẶT CỦA GIÁO VIÊN =================
+const LINK_NHAN_DIEM = "DAN_LINK_GOOGLE_SCRIPT_CUA_BAN_VAO_DAY";
+
+const DANH_SACH_CAU_HOI = [
+  {
+    capDo: "Cấp độ 1: Nhận biết",
+    thoiGianCho: 5,
+    cauHoi: "Câu 1: Hội nghị Ianta (tháng 2-1945) có sự tham dự của nguyên thủ ba cường quốc nào sau đây?",
+    dapAn: ["A. Liên Xô, Mĩ, Anh.", "B. Liên Xô, Mĩ, Pháp.", "C. Anh, Pháp, Mĩ.", "D. Liên Xô, Anh, Trung Quốc."],
+    dapAnDung: 0
+  },
+  {
+    capDo: "Cấp độ 1: Nhận biết",
+    thoiGianCho: 5,
+    cauHoi: "Câu 2: Hiệp hội các quốc gia Đông Nam Á (ASEAN) được thành lập vào năm 1967 tại quốc gia nào?",
+    dapAn: ["A. Inđônêxia.", "B. Malaixia.", "C. Thái Lan.", "D. Xingapo."],
+    dapAnDung: 2
+  },
+  {
+    capDo: "Cấp độ 2: Thông hiểu",
+    thoiGianCho: 10,
+    cauHoi: "Câu 3: Nội dung nào sau đây phản ánh đúng ý nghĩa của phong trào Đồng khởi (1959 - 1960) ở miền Nam Việt Nam?",
+    dapAn: ["A. Làm phá sản hoàn toàn chiến lược 'Chiến tranh đặc biệt' của Mĩ.", "B. Chuyển cách mạng miền Nam từ thế giữ gìn lực lượng sang thế tiến công.", "C. Buộc Mĩ phải tuyên bố 'phi Mĩ hóa' chiến tranh xâm lược Việt Nam.", "D. Đánh dấu sự sụp đổ hoàn toàn của chính quyền tay sai Ngô Đình Diệm."],
+    dapAnDung: 1
+  },
+  {
+    capDo: "Cấp độ 2: Thông hiểu",
+    thoiGianCho: 10,
+    cauHoi: "Câu 4: Điểm tương đồng cơ bản giữa chiến lược 'Chiến tranh đặc biệt' (1961-1965) và 'Việt Nam hóa chiến tranh' (1969-1973) của Mĩ ở miền Nam Việt Nam là gì?",
+    dapAn: ["A. Được tiến hành chủ yếu bằng lực lượng quân đội viễn chinh Mĩ.", "B. Có sự tham chiến trực tiếp của quân đội các nước đồng minh của Mĩ.", "C. Sử dụng quân đội Sài Gòn làm lực lượng xung kích trên chiến trường.", "D. Mở rộng chiến tranh phá hoại miền Bắc bằng không quân và hải quân ngay từ đầu."],
+    dapAnDung: 2
+  },
+  {
+    capDo: "Cấp độ 3: Vận dụng",
+    thoiGianCho: 15,
+    cauHoi: "Câu 5: Bài học kinh nghiệm nào từ thắng lợi của Cách mạng tháng Tám năm 1945 được Đảng Cộng sản Việt Nam tiếp tục vận dụng thành công trong công cuộc Đổi mới đất nước từ năm 1986 đến nay?",
+    dapAn: ["A. Kiên quyết sử dụng bạo lực cách mạng để giải quyết mọi mâu thuẫn.", "B. Nắm bắt đúng thời cơ, kết hợp sức mạnh dân tộc với sức mạnh thời đại.", "C. Tập trung xây dựng lực lượng vũ trang ba thứ quân làm nòng cốt.", "D. Đấu tranh ngoại giao giữ vai trò quyết định mọi thắng lợi của đất nước."],
+    dapAnDung: 1
+  },
+  {
+    capDo: "Cấp độ 3: Vận dụng",
+    thoiGianCho: 15,
+    cauHoi: "Câu 6: Nhận xét nào sau đây là đúng về mối quan hệ giữa đấu tranh quân sự và đấu tranh ngoại giao trong cuộc kháng chiến chống Mĩ, cứu nước (1954 - 1975)?",
+    dapAn: ["A. Đấu tranh ngoại giao luôn đi trước và quyết định thắng lợi trên chiến trường.", "B. Thắng lợi trên chiến trường tạo cơ sở quyết định cho thắng lợi trên bàn đàm phán.", "C. Đấu tranh ngoại giao chỉ xuất hiện sau khi Mĩ kí Hiệp định Pari năm 1973.", "D. Hai mặt trận này hoạt động độc lập, không có sự tác động qua lại lẫn nhau."],
+    dapAnDung: 1
+  }
+];
+// ================= KẾT THÚC KHU VỰC CÀI ĐẶT =================
+
+let cauHienTai = 0, diemSo = 0, giayConLai = 0, boDem = null, tamDung = false;
+let tenHocSinh = "", lichSuLamBai = [], soLanThoatManHinh = 0;
+
+function batDauLamBai() {
+  tenHocSinh = document.getElementById("student-name").value.trim();
+  if (!tenHocSinh) { alert("Vui lòng nhập Họ và Tên trước khi làm bài!"); return; }
+  document.getElementById("screen-start").style.display = "none";
+  document.getElementById("screen-quiz").style.display = "block";
+  taiCauHoi();
+}
+
+function taiCauHoi() {
+  clearInterval(boDem);
+  const data = DANH_SACH_CAU_HOI[cauHienTai];
+  giayConLai = data.thoiGianCho || 5;
+  tamDung = false;
+  document.getElementById("warning-box").style.display = "none";
+  document.getElementById("progress").innerText = `Câu ${cauHienTai + 1} / ${DANH_SACH_CAU_HOI.length}`;
+  document.getElementById("level-tag").innerText = data.capDo || "";
+  document.getElementById("q-text").innerText = data.cauHoi;
+
+  const box = document.getElementById("options-box");
+  box.innerHTML = "";
+  data.dapAn.forEach((text, index) => {
+    const btn = document.createElement("button");
+    btn.className = "opt-btn";
+    btn.innerText = text;
+    btn.disabled = true;
+    btn.onclick = () => chonDapAn(index);
+    box.appendChild(btn);
+  });
+
+  capNhatDongHo();
+  boDem = setInterval(() => {
+    if (!tamDung && giayConLai > 0) {
+      giayConLai--;
+      capNhatDongHo();
+      if (giayConLai === 0) {
+        clearInterval(boDem);
+        document.querySelectorAll(".opt-btn").forEach(b => b.disabled = false);
+      }
+    }
+  }, 1000);
+}
+
+function capNhatDongHo() {
+  const timerEl = document.getElementById("timer");
+  if (giayConLai > 0) {
+    timerEl.className = tamDung ? "timer paused" : "timer";
+    timerEl.innerText = tamDung ? `Tạm dừng: ${giayConLai}s` : `Đợi mở khóa: ${giayConLai}s`;
+  } else {
+    timerEl.className = "timer ready";
+    timerEl.innerText = "Đã mở khóa - Chọn đáp án!";
+  }
+}
+
+function chonDapAn(indexChon) {
+  const data = DANH_SACH_CAU_HOI[cauHienTai];
+  const dung = (indexChon === data.dapAnDung);
+  if (dung) diemSo++;
+
+  lichSuLamBai.push({
+    capDo: data.capDo,
+    cauHoi: data.cauHoi,
+    daChon: data.dapAn[indexChon],
+    dapAnDung: data.dapAn[data.dapAnDung],
+    ketQua: dung ? "Đúng" : "Sai"
+  });
+
+  cauHienTai++;
+  if (cauHienTai < DANH_SACH_CAU_HOI.length) {
+    taiCauHoi();
+  } else {
+    hienKetQua();
+  }
+}
+
+function hienKetQua() {
+  clearInterval(boDem);
+  document.getElementById("screen-quiz").style.display = "none";
+  document.getElementById("screen-result").style.display = "block";
+
+  let diemHe10 = ((diemSo / DANH_SACH_CAU_HOI.length) * 10).toFixed(2);
+  document.getElementById("result-summary").innerHTML =
+    `Học sinh: <b>${tenHocSinh}</b><br>` +
+Hãy thận trọng khi sử dụng mã.
+Số câu đúng: <b>${diemSo} / ${DANH_SACH_CAU_HOI.length}</b> (Điểm: <b>${diemHe10}</b>)<br> +
+Số lần thoát màn hình: <b>${soLanThoatManHinh}</b>;
+guiKetQuaVeGiaoVien(diemHe10);
+const reviewBox = document.getElementById("review-list");
+lichSuLamBai.forEach((item) => {
+const div = document.createElement("div");
+div.className = "review-item";
+div.innerHTML = <div style="font-size: 12px; color: #0056b3; font-weight: bold;">${item.capDo}</div><div><b>${item.cauHoi}</b></div><div>Bạn chọn: <span class="${item.ketQua === 'Đúng' ? 'correct-ans' : 'wrong-ans'}">${item.daChon} (${item.ketQua})</span></div>${item.ketQua === 'Sai' ? Đáp án đúng: ${item.dapAnDung} : ''};
+reviewBox.appendChild(div);
+});
+}
+function guiKetQuaVeGiaoVien(diemHe10) {
+const statusEl = document.getElementById("send-status");
+if (!LINK_NHAN_DIEM || LINK_NHAN_DIEM.includes("https://script.google.com/macros/s/AKfycbxbn7iHhNSai02oD5Ry63dMAjrW5lFM6jtAfH1zCINZgc4nUHeTe4yesE5MtzRGPfAs/exec")) {
+statusEl.className = "status-box status-error";
+statusEl.innerText = "⚠️ Giáo viên chưa gắn link nhận điểm nên kết quả chưa được lưu lên hệ thống.";
+return;
+}
+fetch(LINK_NHAN_DIEM, {
+method: "POST",
+mode: "no-cors",
+headers: { "Content-Type": "application/json" },
+body: JSON.stringify({
+ten: tenHocSinh,
+dung: ${diemSo}/${DANH_SACH_CAU_HOI.length},
+diem: diemHe10,
+soLanThoat: soLanThoatManHinh
+})
+})
+.then(() => {
+statusEl.className = "status-box status-success";
+statusEl.innerText = "✅ Đã gửi kết quả tự động về bảng điểm của giáo viên!";
+})
+.catch(() => {
+statusEl.className = "status-box status-error";
+statusEl.innerText = "❌ Lỗi mạng! Em hãy chụp ảnh màn hình này gửi cho giáo viên.";
+});
+}
+document.addEventListener("visibilitychange", () => {
+if (document.getElementById("screen-quiz").style.display === "block") {
+if (document.hidden) {
+soLanThoatManHinh++;
+if (giayConLai > 0) {
+tamDung = true;
+document.getElementById("warning-box").style.display = "block";
+capNhatDongHo();
+}
+} else {
+tamDung = false;
+document.getElementById("warning-box").style.display = "none";
+capNhatDongHo();
+}
+}
+});
